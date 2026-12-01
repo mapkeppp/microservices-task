@@ -89,8 +89,9 @@ services:
     build:
       context: ./song-service
       dockerfile: Dockerfile
-    expose:
-      - "8081"
+    # no container_name here — required for replicas
+    ports:
+      - "8081-8082:8081"    # host port range, one per replica
     environment:
       SERVER_PORT: 8081
       SPRING_DATASOURCE_URL: jdbc:postgresql://song-db:5432/${SONG_DB_NAME}
@@ -101,6 +102,10 @@ services:
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+      # register each replica with its own IP, otherwise Eureka de-duplicates them by hostname
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+    deploy:
+      replicas: 2
     depends_on:
       song-db:
         condition: service_healthy
@@ -109,10 +114,11 @@ services:
       rabbitmq:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -S -O /dev/null http://localhost:8081/ 2>&1 | grep -q HTTP"]
-      interval: 15s
+      test: ["CMD", "curl", "-f", "http://localhost:8081/actuator/health"]
+      interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
+      start_period: 40s
     networks:
       - microservices-network
 
@@ -147,10 +153,11 @@ services:
       s3mock:
         condition: service_started
     healthcheck:
-      test: ["CMD-SHELL", "wget -S -O /dev/null http://localhost:8080/ 2>&1 | grep -q HTTP"]
-      interval: 15s
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
+      start_period: 40s
     networks:
       - microservices-network
 
@@ -167,21 +174,26 @@ services:
       SPRING_RABBITMQ_PORT: 5672
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
-      RESOURCE_SERVICE_URL: http://resource-service:8080
-      SONG_SERVICE_URL: http://song-service:8081
+      # service names resolved through Eureka, not hardcoded host:port pairs
+      RESOURCE_SERVICE_URL: http://resource-service
+      SONG_SERVICE_URL: http://song-service
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
     depends_on:
       rabbitmq:
+        condition: service_healthy
+      eureka-server:
         condition: service_healthy
       resource-service:
         condition: service_healthy
       song-service:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -S -O /dev/null http://localhost:8082/ 2>&1 | grep -q HTTP"]
-      interval: 15s
+      # no HTTP server to probe — check the process instead
+      test: ["CMD-SHELL", "pgrep -f app.jar > /dev/null || exit 1"]
+      interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 30s
     networks:
       - microservices-network
 

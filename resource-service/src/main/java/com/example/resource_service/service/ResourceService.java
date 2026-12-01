@@ -9,6 +9,7 @@ import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -111,11 +112,8 @@ public class ResourceService {
             return new ArrayList<>();
         }
 
-        String csv = found.stream()
-                .map(resource -> String.valueOf(resource.getId()))
-                .collect(Collectors.joining(","));
-        restTemplate.delete(songServiceUrl + "?id=" + csv);
-
+        // 1. Remove files from S3 and records from the database first,
+        //    so a failure in song-service cannot leave orphaned files or rows behind.
         List<Integer> deletedIds = new ArrayList<>();
         for (Resource resource : found) {
             try {
@@ -129,6 +127,17 @@ public class ResourceService {
             }
             resourceRepository.deleteById(resource.getId());
             deletedIds.add(resource.getId());
+        }
+
+        // 2. Only at the very end, ask song-service to delete the matching songs.
+        //    If the songs are already gone (404), that is not an error.
+        String csv = found.stream()
+                .map(resource -> String.valueOf(resource.getId()))
+                .collect(Collectors.joining(","));
+        try {
+            restTemplate.delete(songServiceUrl + "?id=" + csv);
+        } catch (HttpClientErrorException.NotFound e) {
+            log.info("Songs for resources [{}] were already deleted", csv);
         }
 
         return deletedIds;

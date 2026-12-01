@@ -1,6 +1,7 @@
 package com.example.apigateway.error;
 
 import org.springframework.boot.webflux.error.ErrorWebExceptionHandler;
+import org.springframework.cloud.gateway.support.NotFoundException;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpStatus;
@@ -45,6 +46,11 @@ public class GatewayErrorHandler implements ErrorWebExceptionHandler {
 
     private HttpStatusCode resolveStatus(Throwable ex) {
         for (Throwable current = ex; current != null; current = current.getCause()) {
+            // No healthy instance registered in Eureka for the requested route:
+            // this must be 503, not the 404 that NotFoundException would otherwise carry.
+            if (current instanceof NotFoundException) {
+                return HttpStatus.SERVICE_UNAVAILABLE;
+            }
             if (current instanceof ResponseStatusException rse) {
                 return rse.getStatusCode();
             }
