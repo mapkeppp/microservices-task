@@ -75,13 +75,61 @@ services:
     networks:
       - microservices-network
 
-  s3mock:
-    image: adobe/s3mock:latest
-    container_name: s3mock_service
+  localstack:
+    image: localstack/localstack:latest
+    container_name: localstack_s3
     ports:
-      - "${S3_PORT}:9090"
+      - "${S3_PORT}:4566"
     environment:
-      initialBuckets: resources-bucket
+      SERVICES: s3
+    networks:
+      - microservices-network
+
+  storage-db:
+    image: postgres:17-alpine
+    container_name: storage_db
+    environment:
+      POSTGRES_DB: ${STORAGE_DB_NAME}
+      POSTGRES_USER: ${STORAGE_DB_USER}
+      POSTGRES_PASSWORD: ${STORAGE_DB_PASSWORD}
+    ports:
+      - "${STORAGE_DB_PORT}:5432"
+    volumes:
+      - storage_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${STORAGE_DB_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - microservices-network
+
+  storage-service:
+    build:
+      context: ./storage-service
+      dockerfile: Dockerfile
+    expose:
+      - "8084"
+    environment:
+      SERVER_PORT: 8084
+      SPRING_DATASOURCE_URL: jdbc:postgresql://storage-db:5432/${STORAGE_DB_NAME}
+      SPRING_DATASOURCE_USERNAME: ${STORAGE_DB_USER}
+      SPRING_DATASOURCE_PASSWORD: ${STORAGE_DB_PASSWORD}
+      AWS_S3_ENDPOINT: http://localstack:4566
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+    depends_on:
+      storage-db:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+      localstack:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8084/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
     networks:
       - microservices-network
 
@@ -139,7 +187,9 @@ services:
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
       SONG_SERVICE_URL: http://song-service/songs
-      AWS_S3_ENDPOINT: http://s3mock:9090
+      # storage types and buckets come from storage-service; circuit breaker falls back to stub data
+      STORAGE_SERVICE_URL: http://storage-service
+      AWS_S3_ENDPOINT: http://localstack:4566
       AWS_S3_REGION: us-east-1
     depends_on:
       resource-db:
@@ -150,7 +200,7 @@ services:
         condition: service_healthy
       song-service:
         condition: service_healthy
-      s3mock:
+      localstack:
         condition: service_started
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
@@ -225,6 +275,7 @@ services:
 volumes:
   resource_db_data:
   song_db_data:
+  storage_db_data:
   rabbitmq_data:
 
 networks:
