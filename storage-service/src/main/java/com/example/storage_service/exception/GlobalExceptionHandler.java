@@ -40,7 +40,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleDataIntegrity(DataIntegrityViolationException ex) {
         log.warn("Data integrity violation: {}", ex.getMostSpecificCause().getMessage());
-        return badRequest("Storage with this bucket and path already exists");
+        return badRequest("Storage with this type, bucket or path already exists");
     }
 
     @ExceptionHandler(Exception.class)

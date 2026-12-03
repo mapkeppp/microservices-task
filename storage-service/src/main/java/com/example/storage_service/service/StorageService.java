@@ -22,6 +22,9 @@ public class StorageService {
 
     @Transactional
     public Integer createStorage(StorageDto dto) {
+        if (storageRepository.existsByStorageType(dto.storageType())) {
+            throw new IllegalArgumentException("Storage of type " + dto.storageType() + " already exists");
+        }
         Storage storage = new Storage();
         storage.setStorageType(dto.storageType());
         storage.setBucket(dto.bucket());

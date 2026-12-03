@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -187,6 +188,10 @@ public class ResourceService {
             restTemplate.delete(songServiceUrl + "?id=" + csv);
         } catch (HttpClientErrorException.NotFound e) {
             log.info("Songs for resources [{}] were already deleted", csv);
+        } catch (RestClientException e) {
+            // Files and rows are already removed; a song-service outage must not turn this into a 500.
+            // The songs for these ids remain in song-service and need a manual or scheduled cleanup.
+            log.error("Resources [{}] deleted, but song-service did not delete their songs: {}", csv, e.getMessage());
         }
 
         return deletedIds;
