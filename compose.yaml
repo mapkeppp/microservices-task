@@ -126,6 +126,8 @@ services:
       SPRING_DATASOURCE_USERNAME: ${STORAGE_DB_USER}
       SPRING_DATASOURCE_PASSWORD: ${STORAGE_DB_PASSWORD}
       AWS_S3_ENDPOINT: http://localstack:4566
+      SECURITY_JWT_ISSUER: http://localhost:8180/realms/microservices
+      SECURITY_JWT_JWK_SET_URI: http://keycloak:8080/realms/microservices/protocol/openid-connect/certs
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
     depends_on:
       storage-db:
@@ -205,6 +207,9 @@ services:
       STORAGE_SERVICE_URL: http://storage-service
       AWS_S3_ENDPOINT: http://localstack:4566
       AWS_S3_REGION: us-east-1
+      KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/microservices/protocol/openid-connect/token
+      KEYCLOAK_CLIENT_ID: resource-service
+      KEYCLOAK_CLIENT_SECRET: resource-service-secret
     depends_on:
       resource-db:
         condition: service_healthy
@@ -287,6 +292,25 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
+    networks:
+      - microservices-network
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: keycloak
+    command: start-dev --import-realm
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      # fixed public address: tokens get iss=http://localhost:8180/realms/microservices from every caller
+      KC_HOSTNAME: localhost
+      KC_HOSTNAME_PORT: 8180
+      KC_HOSTNAME_STRICT: "false"
+      KC_HTTP_PORT: 8080
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./security/keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
     networks:
       - microservices-network
 

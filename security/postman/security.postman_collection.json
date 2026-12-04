@@ -1,0 +1,147 @@
+{
+  "info": {
+    "_postman_id": "8f3c2a10-security-module-8",
+    "name": "Module 8 - Storage API security",
+    "description": "Checks JWT protection of /storages through api-gateway. Run the requests in order. Keycloak must be running at localhost:8180 (docker compose up keycloak).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "gateway", "value": "http://localhost:8080" },
+    { "key": "keycloak", "value": "http://localhost:8180" },
+    { "key": "adminToken", "value": "" },
+    { "key": "userToken", "value": "" },
+    { "key": "permanentId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Get token - admin",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "grant_type", "value": "password", "type": "text" },
+            { "key": "client_id", "value": "microservices-client", "type": "text" },
+            { "key": "username", "value": "admin", "type": "text" },
+            { "key": "password", "value": "admin", "type": "text" }
+          ]
+        },
+        "url": "{{keycloak}}/realms/microservices/protocol/openid-connect/token"
+      },
+      "event": [
+        { "listen": "test", "script": { "type": "text/javascript", "exec": [
+          "pm.test('admin token issued', () => pm.response.to.have.status(200));",
+          "pm.collectionVariables.set('adminToken', pm.response.json().access_token);"
+        ] } }
+      ]
+    },
+    {
+      "name": "2. Get token - user",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "grant_type", "value": "password", "type": "text" },
+            { "key": "client_id", "value": "microservices-client", "type": "text" },
+            { "key": "username", "value": "user", "type": "text" },
+            { "key": "password", "value": "user", "type": "text" }
+          ]
+        },
+        "url": "{{keycloak}}/realms/microservices/protocol/openid-connect/token"
+      },
+      "event": [
+        { "listen": "test", "script": { "type": "text/javascript", "exec": [
+          "pm.test('user token issued', () => pm.response.to.have.status(200));",
+          "pm.collectionVariables.set('userToken', pm.response.json().access_token);"
+        ] } }
+      ]
+    },
+    {
+      "name": "3. GET /storages without token -> 401",
+      "request": { "method": "GET", "header": [], "url": "{{gateway}}/storages" },
+      "event": [
+        { "listen": "test", "script": { "type": "text/javascript", "exec": [
+          "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+        ] } }
+      ]
+    },
+    {
+      "name": "4. GET /storages as user -> 200",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": "{{gateway}}/storages"
+      },
+      "event": [
+        { "listen": "test", "script": { "type": "text/javascript", "exec": [
+          "pm.test('200 OK', () => pm.response.to.have.status(200));",
+          "const permanent = pm.response.json().find(s => s.storageType === 'PERMANENT');",
+          "if (permanent) pm.collectionVariables.set('permanentId', permanent.id);"
+        ] } }
+      ]
+    },
+    {
+      "name": "5. POST /storages as user -> 403",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{userToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"storageType\":\"PERMANENT\",\"bucket\":\"permanent-bucket\",\"path\":\"/files\"}" },
+        "url": "{{gateway}}/storages"
+      },
+      "event": [
+        { "listen": "test", "script": { "type": "text/javascript", "exec": [
+          "pm.test('403 Forbidden for user', () => pm.response.to.have.status(403));"
+        ] } }
+      ]
+    },
+    {
+      "name": "6. DELETE /storages as user -> 403",
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": { "raw": "{{gateway}}/storages?id={{permanentId}}", "host": ["{{gateway}}"], "path": ["storages"], "query": [{ "key": "id", "value": "{{permanentId}}" }] }
+      },
+      "event": [
+        { "listen": "test", "script": { "type": "text/javascript", "exec": [
+          "pm.test('403 Forbidden for user', () => pm.response.to.have.status(403));"
+        ] } }
+      ]
+    },
+    {
+      "name": "7. DELETE /storages as admin -> 200",
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+        "url": { "raw": "{{gateway}}/storages?id={{permanentId}}", "host": ["{{gateway}}"], "path": ["storages"], "query": [{ "key": "id", "value": "{{permanentId}}" }] }
+      },
+      "event": [
+        { "listen": "test", "script": { "type": "text/javascript", "exec": [
+          "pm.test('200 OK for admin', () => pm.response.to.have.status(200));"
+        ] } }
+      ]
+    },
+    {
+      "name": "8. POST /storages as admin -> 200",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"storageType\":\"PERMANENT\",\"bucket\":\"permanent-bucket\",\"path\":\"/files\"}" },
+        "url": "{{gateway}}/storages"
+      },
+      "event": [
+        { "listen": "test", "script": { "type": "text/javascript", "exec": [
+          "pm.test('200 OK for admin', () => pm.response.to.have.status(200));"
+        ] } }
+      ]
+    }
+  ]
+}

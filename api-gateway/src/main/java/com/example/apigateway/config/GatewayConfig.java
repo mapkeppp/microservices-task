@@ -21,6 +21,10 @@ public class GatewayConfig {
                 .route("resource-service", r -> r
                         .path("/resources", "/resources/**")
                         .uri("lb://resource-service"))
+                // storage types: JWT is checked by storage-service itself, the gateway forwards the Authorization header
+                .route("storage-service", r -> r
+                        .path("/storages", "/storages/**")
+                        .uri("lb://storage-service"))
                 // visualization tool, reachable through the gateway at /grafana
                 .route("grafana", r -> r
                         .path("/grafana", "/grafana/**")
