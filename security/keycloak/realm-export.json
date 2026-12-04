@@ -1,0 +1,65 @@
+{
+  "realm": "microservices",
+  "enabled": true,
+  "sslRequired": "none",
+  "roles": {
+    "realm": [
+      { "name": "admin", "description": "Can create, read and delete storage types" },
+      { "name": "user", "description": "Can read storage types" }
+    ]
+  },
+  "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Admin",
+      "lastName": "User",
+      "credentials": [ { "type": "password", "value": "admin", "temporary": false } ],
+      "realmRoles": [ "admin" ]
+    },
+    {
+      "username": "user",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Regular",
+      "lastName": "User",
+      "credentials": [ { "type": "password", "value": "user", "temporary": false } ],
+      "realmRoles": [ "user" ]
+    },
+    {
+      "username": "service-account-resource-service",
+      "enabled": true,
+      "serviceAccountClientId": "resource-service",
+      "realmRoles": [ "user" ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "microservices-client",
+      "name": "Client for manual testing (Postman password grant)",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [ "*" ],
+      "webOrigins": [ "*" ],
+      "protocol": "openid-connect"
+    },
+    {
+      "clientId": "resource-service",
+      "name": "Resource Service (service-to-service calls to storage-service)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "resource-service-secret",
+      "clientAuthenticatorType": "client-secret",
+      "directAccessGrantsEnabled": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocol": "openid-connect"
+    }
+  ]
+}
