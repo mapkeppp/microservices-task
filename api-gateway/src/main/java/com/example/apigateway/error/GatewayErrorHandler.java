@@ -13,6 +13,7 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import java.net.ConnectException;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeoutException;
 
@@ -54,7 +55,8 @@ public class GatewayErrorHandler implements ErrorWebExceptionHandler {
             if (current instanceof ResponseStatusException rse) {
                 return rse.getStatusCode();
             }
-            if (current instanceof ConnectException) {
+            // target not reachable (refused, or host name not resolvable yet): temporarily unavailable
+            if (current instanceof ConnectException || current instanceof UnknownHostException) {
                 return HttpStatus.SERVICE_UNAVAILABLE;
             }
             if (current instanceof TimeoutException) {

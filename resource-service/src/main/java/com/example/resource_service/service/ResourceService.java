@@ -8,6 +8,7 @@ import com.example.resource_service.exception.ResourceNotFoundException;
 import com.example.resource_service.model.FileState;
 import com.example.resource_service.model.StorageType;
 import com.example.resource_service.repository.ResourceRepository;
+import com.example.resource_service.tracing.AmqpTraceSupport;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
@@ -64,7 +65,8 @@ public class ResourceService {
         resource.setState(FileState.STAGING);
         resource = resourceRepository.save(resource);
 
-        rabbitTemplate.convertAndSend(RabbitMQConfig.QUEUE_NAME, resource.getId());
+        rabbitTemplate.convertAndSend(RabbitMQConfig.QUEUE_NAME, resource.getId(),
+                AmqpTraceSupport.withCurrentTrace());
         return resource.getId();
     }
 
